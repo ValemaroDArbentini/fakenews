@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ---
 
 ## [Unreleased]
+### Added (gameplay v2)
+- Layer pacing: a layer rises after 3 → 2 → 1 turns without a burn (level = every 5 headlines); counter and
+  **next-layer preview** under the board. Layers keep 2–4 gaps, word lengths weighted towards 3–4 letters.
+- Scoring bonuses: coherent (noun + verb), concise (≤3 words), long words, cascades, burn streaks (up to ×3).
+- Hints (3 per game, `POST /game/session/{id}/hint`), milestones (new level, cascade) with a win dialog.
+- Headlines: "On air" drawer with this game's headlines and saved ones, save (☆) and share (Telegram / Web Share / clipboard).
+- Dictionaries `api/Data/lexemes_{ru,en,es}.ndjson` (~110 words per language) seeded automatically, POS-weighted choice.
+- UI: animated moves/falls/rises, Telegram Mini App support (theme, BackButton, haptics), dark theme,
+  language switcher (ru/en/es), accessibility (live announcements, labels, better disabled contrast).
+- Engine unit tests (`tests/TelegramBlock.Tests`) run in CI.
+
+### Changed
+- `POST /figures/spawn-layer` requires `X-Admin-Token`; `POST /end` no longer accepts `win` from the client.
+- Removed duplicate grid helpers and unused UI files (`client.ts`, `dto.ts`, `Grid.tsx`, `ToastEvent.tsx`, `lib/types.ts`).
+
+### Fixed
+- `docker.bat` was corrupted (escaped characters) and did not run; `.env.example` lacked `POSTGRES_*`;
+  the API used the host `POSTGRES_PORT` inside the docker network.
+
 ### Fixed
 - Figures were added twice to the session's list on spawn, so layers lifted/fell twice and words overlapped on the board.
 - Game over is now recorded (`EndedAt`) and returned by `/move`; previously the game never ended.

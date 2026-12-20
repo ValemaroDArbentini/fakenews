@@ -1,5 +1,5 @@
-﻿// Назначение: Эндпоинты игрового процесса. ЕДИНЫЙ префикс /game (без дубля /api/game)
-// Путь: C:\\DL_Projects\\FakeNews\\api\\Controllers\\GameController.cs
+﻿// 📄 Назначение: Эндпоинты игрового процесса. ЕДИНЫЙ префикс /game (без дубля /api/game)
+// 📍 Путь: /api/Controllers/GameController.cs
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,8 +20,8 @@ namespace TelegramBlock.Controllers
         private readonly ISpawnService _spawner;
         private readonly IBurnAndDropService _resolver;
 
-        private static readonly string[] SupportedLocales = { "ru", "en" };
         private const int InitialLayers = 3;
+        public const int HintsPerGame = 3;
 
         public GameController(GameDbContext db, ILogger<GameController> logger, IMoveService moveService, ITurnOrchestrator orchestrator,
             ISpawnService spawner, IBurnAndDropService resolver)
@@ -35,15 +35,14 @@ namespace TelegramBlock.Controllers
         public IActionResult CreateSession([FromQuery] string? locale = null)
         {
             var loc = (locale ?? "ru").Trim().ToLowerInvariant();
-            if (!SupportedLocales.Contains(loc)) loc = "ru";
+            if (!LexemeSeeder.Locales.Contains(loc)) loc = "ru";
             var s = new GameSession
             {
                 Id = Guid.NewGuid(),
                 StartedAt = DateTime.UtcNow,
-                Score = 0,
-                IsWin = false,
                 Locale = loc,
-                IsBusy = false
+                TurnsUntilLayer = Pacing.LayerInterval(1),
+                HintsLeft = HintsPerGame
             };
             _db.GameSessions.Add(s);
             _db.SaveChanges();
@@ -51,7 +50,10 @@ namespace TelegramBlock.Controllers
             // Стартовое поле: несколько слоёв снизу, чтобы первый ход был осмысленным
             for (int i = 0; i < InitialLayers; i++) _spawner.TrySpawnLayer(s.Id);
             _resolver.ResolveAll(s.Id);
-            s.Score = 0; // очки за случайное сгорание при раскладке не начисляем
+            // очки и «новости» за случайное сгорание при раскладке не засчитываем
+            s.Score = 0;
+            s.BurnedRowsTotal = 0;
+            _db.BroadcastedLines.RemoveRange(_db.BroadcastedLines.Where(b => b.GameSessionId == s.Id));
             _db.SaveChanges();
             return Ok(new { sessionId = s.Id, locale = s.Locale, startTime = s.StartedAt });
         }
@@ -60,13 +62,17 @@ namespace TelegramBlock.Controllers
         [Produces("application/json")]
         public IActionResult GetState([FromRoute] Guid id)
         {
-            var s = _db.GameSessions
-                .Include(x => x.Figures)
-                .Include(x => x.BroadcastedLines)
-                .FirstOrDefault(x => x.Id == id);
+            var s = _db.GameSessions.Include(x => x.Figures).Include(x => x.BroadcastedLines).FirstOrDefault(x => x.Id == id);
             if (s == null) return NotFound();
+            _spawner.EnsureNextLayer(s);
+            _db.SaveChanges();
+            return Ok(StateDto(s));
+        }
 
-            return Ok(new
+        private object StateDto(GameSession s)
+        {
+            int level = Pacing.Level(s.BurnedRowsTotal);
+            return new
             {
                 s.Id,
                 s.StartedAt,
@@ -75,13 +81,24 @@ namespace TelegramBlock.Controllers
                 s.IsWin,
                 s.Locale,
                 s.IsBusy,
-                figures = s.Figures.Select(f => new { f.Id, f.Word, f.HeadCoord, f.BlockCoords, f.IsFixed, f.Locale, length = f.Word?.Length ?? 0 }),
+                s.TurnNumber,
+                s.TurnsUntilLayer,
+                layerInterval = Pacing.LayerInterval(level),
+                level,
+                headlines = s.BurnedRowsTotal,
+                s.Streak,
+                streakMultiplier = Scoring.StreakMultiplier(s.Streak + 1),
+                s.HintsLeft,
+                nextLayer = SpawnService.ParseLayer(s.NextLayer).Select(l => new { l.x, l.word }),
+                figures = s.Figures.Select(f => new { f.Id, f.Word, f.HeadCoord, f.BlockCoords, f.IsFixed, f.Locale, f.PartOfSpeech, length = f.Word?.Length ?? 0 }),
                 broadcast = s.BroadcastedLines
                     .OrderByDescending(b => b.SentAt)
-                    .Take(20)
-                    .Select(b => new { b.Phrase, b.Reaction, b.SourceRow, b.WasWinMoment, b.SentAt })
-            });
+                    .Take(50)
+                    .Select(b => new { b.Id, b.Phrase, b.Reaction, b.SourceRow, b.WasWinMoment, b.SentAt, b.Score, b.IsSavedByUser,
+                        bonuses = string.IsNullOrEmpty(b.Tags) ? Array.Empty<string>() : b.Tags.Split(',') })
+            };
         }
+
         // ------------------------------ MOVE -------------------------------
         public sealed class MoveDto
         {
@@ -98,51 +115,36 @@ namespace TelegramBlock.Controllers
         {
             if (!Request.HasJsonContentType())
                 return BadRequest(new { error = "Content-Type must be application/json" });
-
             if (dto.FigureId == Guid.Empty)
                 return BadRequest(new { error = "figureId is required" });
-
-            if (!Enum.TryParse<MoveDirection>(dto.Direction, true, out var dir))
+            if (!Enum.TryParse<MoveDirection>(dto.Direction, true, out var dir) || !Enum.IsDefined(dir))
                 return BadRequest(new { error = "direction must be 'left' or 'right'" });
-
-            var session = _db.GameSessions.FirstOrDefault(x => x.Id == id);
-            if (session == null) return NotFound();
-            if (session.EndedAt != null)
-                return Conflict(new { error = "Session ended" });
-            if (!_db.Figures.Any(f => f.GameSessionId == id && f.Id == dto.FigureId))
-                return NotFound(new { error = "figure_not_found" });
-
-            if (dto.Preview)
-            {
-                var result = _moveService.ComputeFreeSteps(id, dto.FigureId, dir, dto.Steps);
-                var head = _db.Figures.Where(f => f.GameSessionId == id && f.Id == dto.FigureId).Select(f => f.HeadCoord).FirstOrDefault();
-                var path = new List<string>(result.path);
-                if (!string.IsNullOrEmpty(head) && path.Count == 0)
-                {
-                    var p = GridMath.Parse(head);
-                    for (int i = 1; i <= result.allowedSteps; i++)
-                        path.Add(GridMath.ToCoord((p.x + (dir == MoveDirection.Left ? -i : i), p.y)));
-                }
-                return Ok(new { allowedSteps = result.allowedSteps, path, wouldBlock = result.allowedSteps < dto.Steps });
-            }
 
             using (await Grid.SessionLocks.Acquire(id))
             {
-                // Ход, который не сдвигает фигуру (стена/соседняя фигура), не тратит ход и не поднимает новый слой
-                var (allowed, _) = _moveService.ComputeFreeSteps(id, dto.FigureId, dir, Math.Max(1, dto.Steps));
+                var session = _db.GameSessions.FirstOrDefault(x => x.Id == id);
+                if (session == null) return NotFound();
+                if (session.EndedAt != null) return Conflict(new { error = "Session ended" });
+                if (!_db.Figures.Any(f => f.GameSessionId == id && f.Id == dto.FigureId))
+                    return NotFound(new { error = "figure_not_found" });
+
+                var (allowed, path) = _moveService.ComputeFreeSteps(id, dto.FigureId, dir, Math.Max(1, dto.Steps));
+                if (dto.Preview)
+                    return Ok(new { allowedSteps = allowed, path, wouldBlock = allowed < dto.Steps });
+
+                // Ход, который не сдвигает фигуру (стена/соседняя фигура), не тратит ход и не поднимает слой
                 if (allowed == 0)
                     return Ok(new { success = false, performedSteps = 0, reason = "blocked", gameOver = false });
 
                 int performed = 0;
                 for (int i = 0; i < allowed; i++)
                 {
-                    var res = _moveService.Move(id, dto.FigureId, dir);
-                    if (!res.Success) break;
+                    if (!_moveService.Move(id, dto.FigureId, dir).Success) break;
                     performed++;
                 }
 
-                var summary = _orchestrator.ApplyAfterPlayerAction(id, new OrchestratorPolicy(spawnIfNoBurn: true, minFiguresThreshold: 4));
-                var score = _db.GameSessions.Where(x => x.Id == id).Select(x => x.Score).FirstOrDefault();
+                var summary = _orchestrator.ApplyAfterPlayerAction(id);
+                var s = _db.GameSessions.First(x => x.Id == id);
                 return Ok(new
                 {
                     success = true,
@@ -150,26 +152,70 @@ namespace TelegramBlock.Controllers
                     summary.rowsBurned,
                     summary.cascades,
                     summary.scoreGained,
-                    score,
+                    score = s.Score,
                     burned = summary.burned,
+                    summary.layerRaised,
+                    summary.milestone,
                     totalFigures = summary.totalFigures,
                     gameOver = summary.gameOver
                 });
             }
         }
 
+        // ------------------------------ HINT -------------------------------
+        // Подсказка: лучший сдвиг (максимум сгоревших рядов). Ограничено HintsPerGame на партию.
+        [HttpPost("session/{id:guid}/hint")]
+        public async Task<IActionResult> Hint([FromRoute] Guid id)
+        {
+            using (await Grid.SessionLocks.Acquire(id))
+            {
+                var s = _db.GameSessions.Include(x => x.Figures).FirstOrDefault(x => x.Id == id);
+                if (s == null) return NotFound();
+                if (s.EndedAt != null) return Conflict(new { error = "Session ended" });
+                if (s.HintsLeft <= 0) return Conflict(new { error = "no_hints_left", hintsLeft = 0 });
+
+                var best = HintFinder.Best(s.Figures.ToList());
+                if (best == null) return Ok(new { found = false, hintsLeft = s.HintsLeft });
+                s.HintsLeft--;
+                _db.SaveChanges();
+                return Ok(new
+                {
+                    found = true,
+                    best.figureId,
+                    direction = best.direction < 0 ? "left" : "right",
+                    best.steps,
+                    best.rowsBurned,
+                    hintsLeft = s.HintsLeft
+                });
+            }
+        }
+
+        // --------------------------- HEADLINES -----------------------------
+        // Отметить заголовок как сохранённый игроком (избранное)
+        [HttpPost("session/{id:guid}/headlines/{lineId:guid}/save")]
+        public IActionResult SaveHeadline([FromRoute] Guid id, [FromRoute] Guid lineId, [FromQuery] bool saved = true)
+        {
+            var line = _db.BroadcastedLines.FirstOrDefault(b => b.Id == lineId && b.GameSessionId == id);
+            if (line == null) return NotFound();
+            line.IsSavedByUser = saved;
+            line.IsViewed = true;
+            _db.SaveChanges();
+            return Ok(new { line.Id, line.IsSavedByUser });
+        }
+
         // ------------------------------ END -------------------------------
+        // Игрок может только сдаться; победа/поражение определяет сервер (параметр win больше не принимается)
         [HttpPost("session/{id:guid}/end")]
-        public IActionResult End([FromRoute] Guid id, [FromQuery] bool win = false)
+        public IActionResult End([FromRoute] Guid id)
         {
             var session = _db.GameSessions.FirstOrDefault(x => x.Id == id);
             if (session == null) return NotFound();
             if (session.EndedAt != null) return Conflict(new { error = "already_ended" });
 
             session.EndedAt = DateTime.UtcNow;
-            session.IsWin = win;
+            session.IsWin = false;
             _db.SaveChanges();
-            return Ok(new { ok = true });
+            return Ok(new { ok = true, score = session.Score });
         }
     }
 

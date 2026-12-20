@@ -53,6 +53,9 @@ namespace TelegramBlock.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -128,6 +131,9 @@ namespace TelegramBlock.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("PartOfSpeech")
+                        .HasColumnType("text");
+
                     b.Property<string>("Word")
                         .IsRequired()
                         .HasColumnType("text");
@@ -147,8 +153,14 @@ namespace TelegramBlock.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("BurnedRowsTotal")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("EndedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("HintsLeft")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("IsBusy")
                         .HasColumnType("boolean");
@@ -160,14 +172,26 @@ namespace TelegramBlock.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("NextLayer")
+                        .HasColumnType("text");
+
                     b.Property<int>("Score")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Streak")
+                        .HasColumnType("integer");
+
                     b.Property<long>("TelegramUserId")
                         .HasColumnType("bigint");
+
+                    b.Property<int>("TurnNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TurnsUntilLayer")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
