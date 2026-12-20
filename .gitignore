@@ -41,3 +41,7 @@ ui/pnpm-lock.yaml
 
 # Если в UI есть приватные локальные файлы — используйте .private.* и игнорируйте
 ui/src/**/*.private.*
+
+# ---- build outputs (any project)
+**/bin/
+**/obj/

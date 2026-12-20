@@ -1,100 +1,76 @@
-\# 🧱 Fake News Game (Delirium TV News)
+# 🧱 Fake News Game (Delirium TV News)
 
+![CI](https://github.com/ValemaroDArbentini/fakenews/actions/workflows/ci.yml/badge.svg)
 
+**Fake News Game** is a compact browser word puzzle built with C# (.NET 9), React, PostgreSQL and Docker —
+a personal pet project combining fun gameplay, visual humour and clean architecture.
 
-\*\*Fake News Game\*\* is a compact browser game built with C# (.NET 8), React, PostgreSQL, and Docker — developed as a personal pet project to combine fun gameplay, visual humor, and clean architecture.
+## 🎯 How to play
 
+- The board is a glass of **11 × 17** cells. Each block is a real word (noun or verb, 1–5 letters).
+- Each turn you **slide one word left or right** (drag it, or select it and use ◀ ▶ then **Move**).
+- Words fall while every letter is unsupported; a word resting on at least one letter stays.
+- A row filled **11/11 burns**, and its words, read left to right, go on air as a breaking headline:
 
+  > 🗞️ BREAKING: СПИРТ ГАЗ УХО — *они там совсем поехали?*
 
-\## 🎯 Concept
+- After a few turns without a burn a **new layer rises** from the bottom (you can see it under the board).
+  The pace speeds up with your level (every 5 headlines): every 3 → 2 → 1 turns.
+- If a layer has to rise while a word touches the top row, the game is over.
+- 3 **hints** per game show the best move.
 
+### Scoring (per burned row)
 
+| What | Points |
+|---|---|
+| Burned row | 100 |
+| Several rows in one wave | +20 |
+| Cascade (wave N after the first) | +50 × (N − 1) |
+| Coherent headline (has a noun and a verb) | +50 |
+| Concise headline (≤ 3 words) | +30 |
+| Each 5-letter word | +10 |
+| Streak (turns in a row with a burn) | ×1.5, ×2 … up to ×3 |
 
-Inspired by the mechanics of block puzzles and wordplay, the game invites players to align falling \*words\* into rows — each word is a real noun or verb. Once a row is fully filled, it "burns", and the resulting pseudo-news phrase is broadcasted like a breaking headline.
+## 🧠 Design highlights
 
+- **Backend:** ASP.NET Core Web API, PostgreSQL, EF Core. Game rules are server-authoritative and live in a pure,
+  unit-tested engine (`api/Services/Engine.cs`).
+- **Frontend:** Vite + React + TailwindCSS, i18n (ru / en / es), light/dark theme, keyboard and touch controls,
+  Telegram Mini App support (theme, back button, haptics, share).
+- **Content:** dictionaries in `api/Data/lexemes_{ru,en,es}.ndjson`, seeded automatically on start.
+- **Persistence:** sessions, burn events, headlines (with "saved" flag).
 
+## 🧪 Run locally (Windows / macOS / Linux)
 
-The core idea: even absurdity can be entertaining if wrapped in a consistent UX.
-
-
-
-\### 🧠 Design Highlights
-
-
-
-\- \*\*Backend:\*\* ASP.NET Core Web API with PostgreSQL and EF Core
-
-\- \*\*Frontend:\*\* Vite + React + TailwindCSS
-
-\- \*\*Game logic:\*\* fully server-driven, deterministic outcomes
-
-\- \*\*Deployment:\*\* Dockerized, ready for AWS ECS or local dev
-
-\- \*\*Language-aware:\*\* supports multiple locales with lexeme dictionaries (e.g., Russian, English)
-
-\- \*\*Persistence:\*\* sessions, burn events, user-saved headlines
-
-
-
-\## 🔍 Example Gameplay
-
-
-
-> "🗞️ BREAKING: спирт газ ухо"  
-
-> "📡 эфир окончен. они там совсем поехали?"
-
-
-
-Yes, it's meant to be ridiculous — and that's the point.
-
-
-
-\## 🚀 Status
-
-
-
-This is a work in progress but already functional:
-
-\- ✅ Game session creation
-
-\- ✅ Figure spawns \& moves
-
-\- ✅ Row burning, scoring, combo chains
-
-\- ✅ Swagger UI for API testing
-
-\- ✅ Docker-ready
-
-
-
-\## 🧪 Try it locally
-
-
+Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Git.
 
 ```bash
-
 git clone https://github.com/ValemaroDArbentini/fakenews.git
-
 cd fakenews
+cp .env.example .env        # Windows: copy .env.example .env  — then change the passwords
+docker compose up --build -d
+```
 
-./docker.bat up
+On Windows you can also run `docker.bat` (menu) or `docker.bat up`.
 
+- Game: http://localhost:8080
+- API / Swagger: http://localhost:8081/swagger
+- Logs: `docker compose logs -f api` · Stop: `docker compose down` · Wipe DB: `docker compose down -v`
 
+### Development without Docker
 
-Visit http://\_\_\_\_\_ and play via the browser. The API is also accessible via Swagger at /swagger.
+```bash
+# PostgreSQL running locally, POSTGRES_* variables set
+ASPNETCORE_URLS=http://localhost:8081 dotnet run --project api -- migrate
+cd ui && npm install && npm run dev      # http://localhost:5173, /api is proxied to :8081
+dotnet test tests/TelegramBlock.Tests    # engine unit tests
+```
 
-![CI](https://github.com/ValemaroDArbentini/fakenews/actions/workflows/ci.yml/badge.svg)`
+Keyboard: ← → shift · Enter/Space move · ↑/Tab next word · H hint · B broadcast · Esc pause.
 
+## ❤️ About
 
-
-❤️ About
-
-
-
-This is a personal project I've spent several months crafting during evenings and weekends. I hope you find it interesting, insightful, or at least amusing.
-
-
+This is a personal project I've spent several months crafting during evenings and weekends.
+I hope you find it interesting, insightful, or at least amusing.
 
 – Valemaro d'Arbentini
-
