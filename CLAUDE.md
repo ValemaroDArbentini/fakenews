@@ -7,7 +7,7 @@ Guidance for Claude Code (and humans) working in this repository.
 **Fake News / «Блок‑Башня»** — a word block puzzle. The board is 11×17 (columns `A..K`, rows `1..17`, row 1 is the bottom).
 Each figure is a horizontal word (1–5 letters) taken from the lexeme dictionary. The player slides one figure left/right
 per turn; then gravity, row burning (a full 11/11 row is removed). After `TurnsUntilLayer` turns without a burn
-(3 → 2 → 1 as the level grows, level = 1 + burned rows / 5) a pre-generated layer (`GameSession.NextLayer`, shown as a
+(`LAYER_EVERY_TURNS`, default 1 = every turn; level = 1 + burned rows / 5 only drives milestones) a pre-generated layer (`GameSession.NextLayer`, shown as a
 preview) rises from the bottom. A block on row 17 when a layer must rise ends the game.
 A burned row's words, read left to right, become a "breaking news" headline (`BroadcastedLine`) with bonuses.
 

@@ -61,7 +61,7 @@ public class EngineTests
     }
 
     [Fact]
-    public void LayerGenerator_leaves_two_to_four_gaps_without_overlap()
+    public void LayerGenerator_is_sparse_without_overlap()
     {
         for (int seed = 0; seed < 500; seed++)
         {
@@ -71,6 +71,7 @@ public class EngineTests
             Assert.Equal(cells.Count, cells.Distinct().Count());
             Assert.All(cells, x => Assert.InRange(x, 1, Board.Cols));
             Assert.InRange(cells.Count, LayerGenerator.MinFill - 2, LayerGenerator.MaxFill);
+            Assert.True(Board.Cols - cells.Count >= 4, "в новом слое минимум 4 пустые клетки");
         }
     }
 
@@ -103,13 +104,15 @@ public class EngineTests
     }
 
     [Fact]
-    public void Pacing_gets_faster_with_level()
+    public void Pacing_layer_every_turn_by_default_and_configurable()
     {
-        Assert.Equal(3, Pacing.LayerInterval(1));
-        Assert.Equal(3, Pacing.LayerInterval(2));
-        Assert.Equal(2, Pacing.LayerInterval(3));
-        Assert.Equal(1, Pacing.LayerInterval(5));
+        Assert.Equal(1, Pacing.LayerInterval(1));   // LAYER_EVERY_TURNS не задан → каждый ход
         Assert.Equal(1, Pacing.LayerInterval(50));
+        Assert.Equal(1, Pacing.ParseInterval(null));
+        Assert.Equal(1, Pacing.ParseInterval("abc"));
+        Assert.Equal(2, Pacing.ParseInterval("2"));
+        Assert.Equal(5, Pacing.ParseInterval("99"));
+        Assert.Equal(1, Pacing.ParseInterval("0"));
         Assert.Equal(1, Pacing.Level(4));
         Assert.Equal(2, Pacing.Level(5));
     }

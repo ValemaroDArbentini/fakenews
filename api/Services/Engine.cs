@@ -73,8 +73,10 @@ namespace TelegramBlock.Logic
 
     public static class LayerGenerator
     {
-        public const int MinFill = 7;  // минимум 7 из 11 клеток (не больше 4 дырок)
-        public const int MaxFill = 9;  // максимум 9 из 11 (минимум 2 дырки) — ряд не сгорает сам
+        // Новый слой разреженный: 4–7 из 11 клеток. Почти полный слой (7–9) сгорал «сам» и не давал игре смысла,
+        // а при подъёме слоя каждый ход ещё и слишком быстро заполнял стакан.
+        public const int MinFill = 4;
+        public const int MaxFill = 7;
 
         // pick(len) → слово нужной длины или null, если такой длины нет в словаре
         public static List<LayerSlot> Generate(Random rnd, Func<int, (string word, string? pos, int? lexemeId)?> pick)
@@ -158,8 +160,13 @@ namespace TelegramBlock.Logic
     {
         public const int RowsPerLevel = 5;
         public static int Level(int burnedRowsTotal) => 1 + burnedRowsTotal / RowsPerLevel;
-        // Сколько ходов без сгорания до подъёма слоя: 3 → 2 → 1 по мере роста уровня
-        public static int LayerInterval(int level) => Math.Max(1, 4 - (level + 1) / 2);
+        // Сколько ходов без сгорания до подъёма слоя. По умолчанию 1 — слой после каждого хода без сгорания
+        // (иначе стакан почти всегда пуст). Альтернатива — 2: переменная окружения LAYER_EVERY_TURNS (1..5).
+        public static int BaseInterval { get; set; } = ReadBaseInterval();
+        public static int LayerInterval(int level) => Math.Clamp(BaseInterval, 1, 5);
+
+        private static int ReadBaseInterval() => ParseInterval(Environment.GetEnvironmentVariable("LAYER_EVERY_TURNS"));
+        public static int ParseInterval(string? raw) => int.TryParse(raw, out var n) ? Math.Clamp(n, 1, 5) : 1;
     }
 
     public record HintMove(Guid figureId, int direction, int steps, int rowsBurned);
