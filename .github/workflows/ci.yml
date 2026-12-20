@@ -23,13 +23,18 @@ jobs:
         with:
           dotnet-version: 9.0.x
           cache: true
-          cache-dependency-path: api/TelegramBlock.csproj
+          cache-dependency-path: |
+            api/TelegramBlock.csproj
+            tests/TelegramBlock.Tests/TelegramBlock.Tests.csproj
 
       - name: Restore API
         run: dotnet restore api/TelegramBlock.csproj
 
       - name: Build API
         run: dotnet build api/TelegramBlock.csproj -c Release --no-restore
+
+      - name: Test engine
+        run: dotnet test tests/TelegramBlock.Tests/TelegramBlock.Tests.csproj -c Release
 
       # ===== UI: Vite, без lock-файла =====
       - name: Setup Node

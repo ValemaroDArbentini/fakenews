@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using static NpgsqlTypes.NpgsqlTsVector;
 
 namespace TelegramBlock.Entities
 {
@@ -19,6 +18,14 @@ namespace TelegramBlock.Entities
         public bool IsBusy { get; set; } = false;
 
         public string Locale { get; set; } = "ru"; // локаль Telegram-пользователя
+
+        // Темп и прогресс партии
+        public int TurnNumber { get; set; }          // сделано ходов
+        public int TurnsUntilLayer { get; set; } = 3; // ходов без сгорания до подъёма слоя
+        public int BurnedRowsTotal { get; set; }     // сгорело рядов (= новостей) — определяет уровень
+        public int Streak { get; set; }              // ходов подряд со сгоранием
+        public int HintsLeft { get; set; } = 3;      // подсказок осталось
+        public string? NextLayer { get; set; }       // JSON следующего слоя (превью)
 
         public ICollection<Figure> Figures { get; set; } = new List<Figure>();
         public ICollection<BroadcastedLine> BroadcastedLines { get; set; } = new List<BroadcastedLine>();
@@ -35,6 +42,7 @@ namespace TelegramBlock.Entities
 
         public bool IsFixed { get; set; } // зафиксирована (упала на опору)
         public string Locale { get; set; } = "ru"; // язык, на котором сгенерировано слово
+        public string? PartOfSpeech { get; set; } // часть речи из словаря (для бонусов за «связную» новость)
 
         public int? LexemeId { get; set; } // опциональная ссылка на словарь
         public Lexeme? Lexeme { get; set; } // навигационное свойство
@@ -74,7 +82,8 @@ namespace TelegramBlock.Entities
         public string Direction { get; set; } = "ltr"; // ltr или rtl
         public bool IsSavedByUser { get; set; } = false; // сохранён пользователем
         public bool IsViewed { get; set; } = false; // просмотрен (но не обязательно сохранён)
-        public string? Tags { get; set; } // техническое поле, можно использовать для категорий, сессий, отладочных пометок set; } = "ltr"; // ltr или rtl
+        public int Score { get; set; } // очки за этот ряд
+        public string? Tags { get; set; } // бонусы через запятую: coherent,concise,long,cascade,streak,multi
     }
 }
 

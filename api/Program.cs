@@ -59,8 +59,7 @@ var connStr = $"Host={host};Port={port};Database={db};Username={user};Password={
 
 builder.Services.AddScoped<IMoveService, MoveService>();
 builder.Services.AddScoped<IBurnAndDropService, BurnAndDropService>();
-// Фактический спаунер реализован в FiguresController-холсте как FigureSpawnService — зарегистрируем как ISpawnService
-builder.Services.AddScoped<ISpawnService, FigureSpawnService>();
+builder.Services.AddScoped<ISpawnService, SpawnService>();
 builder.Services.AddScoped<ITurnOrchestrator, TurnOrchestrator>();
 builder.Services.AddDbContext<GameDbContext>(options =>
     options.UseNpgsql(connStr));
