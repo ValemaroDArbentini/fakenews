@@ -32,7 +32,7 @@
   "rules_title": "Reglas",
   "rules_1": "En cada turno mueve una palabra a la izquierda o a la derecha.",
   "rules_2": "Una fila llena 11/11 se quema: puntos y un titular en antena.",
-  "rules_3": "Tras varias jugadas sin quemar sube una capa (se ve bajo el tablero). En niveles altos, más a menudo.",
+  "rules_3": "Si no se quema nada, sube una nueva capa (se ve bajo el tablero). Si llegas arriba, se acaba.",
   "rules_4": "Bonos: noticia coherente (sustantivo + verbo), concisa (≤3 palabras), palabras largas, cascadas, rachas.",
   "rules_keys": "Teclas: ← → mover, Enter/Espacio jugar, ↑/Tab siguiente palabra, H pista, B antena, Esc pausa.",
   "settings": "Ajustes",
@@ -53,7 +53,7 @@
   "close": "Cerrar",
   "nothing_saved": "Nada todavía. Pulsa ☆ junto a un titular para guardarlo.",
   "win_level_title": "¡Edición n.º {{n}} en antena!",
-  "win_level_text": "Ya van {{count}} titulares. El ritmo sube: las capas suben más a menudo.",
+  "win_level_text": "Ya van {{count}} titulares en antena.",
   "win_cascade_title": "¡Cascada ×{{n}}!",
   "win_cascade_text": "Varias oleadas de quema en una sola jugada.",
   "bonus_coherent": "coherente",
@@ -64,5 +64,6 @@
   "bonus_multi": "varias filas",
   "board_label": "Tablero de juego 11 por 17",
   "announce_burn": "Fila quemada: {{phrase}}. Más {{score}} puntos.",
-  "announce_layer": "Subió una nueva capa."
+  "announce_layer": "Subió una nueva capa.",
+  "layer_every_turn": "Sube tras una jugada sin quemar"
 }

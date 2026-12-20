@@ -158,8 +158,13 @@ namespace TelegramBlock.Logic
     {
         public const int RowsPerLevel = 5;
         public static int Level(int burnedRowsTotal) => 1 + burnedRowsTotal / RowsPerLevel;
-        // Сколько ходов без сгорания до подъёма слоя: 3 → 2 → 1 по мере роста уровня
-        public static int LayerInterval(int level) => Math.Max(1, 4 - (level + 1) / 2);
+        // Сколько ходов без сгорания до подъёма слоя. По умолчанию 1 — слой после каждого хода без сгорания
+        // (иначе стакан почти всегда пуст). Альтернатива — 2: переменная окружения LAYER_EVERY_TURNS (1..5).
+        public static int BaseInterval { get; set; } = ReadBaseInterval();
+        public static int LayerInterval(int level) => Math.Clamp(BaseInterval, 1, 5);
+
+        private static int ReadBaseInterval() => ParseInterval(Environment.GetEnvironmentVariable("LAYER_EVERY_TURNS"));
+        public static int ParseInterval(string? raw) => int.TryParse(raw, out var n) ? Math.Clamp(n, 1, 5) : 1;
     }
 
     public record HintMove(Guid figureId, int direction, int steps, int rowsBurned);

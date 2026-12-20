@@ -31,7 +31,7 @@
   "rules_title": "Rules",
   "rules_1": "Each turn, slide one word left or right.",
   "rules_2": "A row filled 11/11 burns: points plus a headline on air.",
-  "rules_3": "After a few moves without a burn a new layer rises (shown under the board). Higher levels rise faster.",
+  "rules_3": "If nothing burns, a new layer rises from the bottom (shown under the board). Reach the top and it's over.",
   "rules_4": "Bonuses: coherent news (noun + verb), concise (≤3 words), long words, cascades, burn streaks.",
   "rules_keys": "Keys: ← → shift, Enter/Space move, ↑/Tab next word, H hint, B broadcast, Esc pause.",
   "settings": "Settings",
@@ -52,7 +52,7 @@
   "close": "Close",
   "nothing_saved": "Nothing yet. Tap ☆ next to a headline to save it.",
   "win_level_title": "Issue #{{n}} is on air!",
-  "win_level_text": "{{count}} headlines so far. The pace picks up: layers rise more often.",
+  "win_level_text": "{{count}} headlines on air so far.",
   "win_cascade_title": "Cascade ×{{n}}!",
   "win_cascade_text": "Several burn waves in a single move.",
   "bonus_coherent": "coherent",
@@ -63,5 +63,6 @@
   "bonus_multi": "multi-row",
   "board_label": "Game board 11 by 17",
   "announce_burn": "Row burned: {{phrase}}. Plus {{score}} points.",
-  "announce_layer": "A new layer rose."
+  "announce_layer": "A new layer rose.",
+  "layer_every_turn": "Rises after a move without a burn"
 }

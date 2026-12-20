@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ---
 
 ## [Unreleased]
+### Changed
+- A layer rises again after **every** turn without a burn (3 → 2 → 1 pacing left the glass almost empty).
+  `LAYER_EVERY_TURNS=2` in `.env` gives a layer every second turn without a burn.
+
 ### Added (gameplay v2)
 - Layer pacing: a layer rises after 3 → 2 → 1 turns without a burn (level = every 5 headlines); counter and
   **next-layer preview** under the board. Layers keep 2–4 gaps, word lengths weighted towards 3–4 letters.
