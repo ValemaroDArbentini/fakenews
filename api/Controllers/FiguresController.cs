@@ -154,7 +154,8 @@ namespace TelegramBlock.Controllers
                 if (TryPlaceFigureInRow(session, y: 1, len, occupied, out var figure))
                 {
                     _db.Figures.Add(figure);
-                    session.Figures.Add(figure);
+                    // _db.Figures.Add уже добавил фигуру в session.Figures (fixup по FK) — без дубля в списке
+                    if (!session.Figures.Contains(figure)) session.Figures.Add(figure);
                     added.Add(figure);
                     MarkOccupied(figure, occupied);
                     return;
@@ -175,7 +176,8 @@ namespace TelegramBlock.Controllers
                 if (TryPlaceFigureInRow(session, y: 1, len, occupied, out var figure))
                 {
                     _db.Figures.Add(figure);
-                    session.Figures.Add(figure);
+                    // _db.Figures.Add уже добавил фигуру в session.Figures (fixup по FK) — без дубля в списке
+                    if (!session.Figures.Contains(figure)) session.Figures.Add(figure);
                     added.Add(figure);
                     MarkOccupied(figure, occupied);
                     return true;

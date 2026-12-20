@@ -35,8 +35,10 @@ namespace TelegramBlock.Logic
     public enum MoveDirection { Left = -1, Right = 1 }
 
     public record MoveResult(bool Success, string? Error, string[]? NewCoords);
-    public record ResolveResult(int rowsBurned, int cascades, int scoreGained);
-    public record TurnResult(bool gameOver, int rowsBurned, int cascades, int scoreGained, int totalFigures);
+    // Сгоревший ряд: координата Y (в момент сгорания), уровень каскада и собранная «новость»
+    public record BurnedRow(int y, int cascade, string phrase, string reaction);
+    public record ResolveResult(int rowsBurned, int cascades, int scoreGained, List<BurnedRow> burned);
+    public record TurnResult(bool gameOver, int rowsBurned, int cascades, int scoreGained, int totalFigures, List<BurnedRow> burned);
 
     public record OrchestratorPolicy(bool spawnIfNoBurn, int minFiguresThreshold);
 
@@ -114,9 +116,26 @@ namespace TelegramBlock.Logic
         private readonly ILogger<BurnAndDropService> _logger;
         public BurnAndDropService(GameDbContext db, ILogger<BurnAndDropService> logger) { _db = db; _logger = logger; }
 
-        private void RegisterBurn(GameSession s, int rowY, int cascade, int award)
+        private BurnedRow RegisterBurn(GameSession s, int rowY, int cascade, int award)
         {
             s.Score += award;
+            // Слова ряда слева направо → заголовок «экстренного выпуска»
+            var phrase = string.Join(' ', s.Figures
+                .Where(f => f.BlockCoords.Any(c => Grid.From(c).y == rowY))
+                .OrderBy(f => f.BlockCoords.Min(c => Grid.From(c).x))
+                .Select(f => f.Word));
+            var reaction = Headlines.PickReaction(s.Locale);
+            _db.BroadcastedLines.Add(new BroadcastedLine
+            {
+                Id = Guid.NewGuid(),
+                GameSessionId = s.Id,
+                SentAt = DateTime.UtcNow,
+                Phrase = phrase,
+                SourceRow = rowY,
+                WasWinMoment = cascade > 1,
+                Reaction = reaction,
+                Locale = s.Locale
+            });
             _db.BurnEvents.Add(new BurnEvent
             {
                 Id = Guid.NewGuid(),
@@ -126,6 +145,7 @@ namespace TelegramBlock.Logic
                 CascadeLevel = cascade,
                 ScoreAwarded = award
             });
+            return new BurnedRow(rowY, cascade, phrase, reaction);
         }
 
         private static bool DropUntilSupported(GameSession session)
@@ -148,12 +168,12 @@ namespace TelegramBlock.Logic
                     if (can) fallers.Add(f);
                 }
                 if (fallers.Count == 0) break;
+                // Новый массив, а не правка на месте: EF не видит изменений элементов массива,
+                // и падение не сохранялось в БД → фигуры накладывались друг на друга
                 foreach (var f in fallers)
-                    for (int i = 0; i < f.BlockCoords.Length; i++)
-                    {
-                        var p = Grid.From(f.BlockCoords[i]);
-                        f.BlockCoords[i] = Grid.To((p.x, p.y - 1));
-                    }
+                    f.BlockCoords = f.BlockCoords
+                        .Select(c => { var p = Grid.From(c); return Grid.To((p.x, p.y - 1)); })
+                        .ToArray();
                 movedAny = true;
             }
             foreach (var f in session.Figures)
@@ -168,6 +188,7 @@ namespace TelegramBlock.Logic
         {
             var session = _db.GameSessions.Include(s => s.Figures).First(x => x.Id == sessionId);
             int totalRows = 0, cascade = 0, gained = 0;
+            var burned = new List<BurnedRow>();
             while (true)
             {
                 bool fell = DropUntilSupported(session);
@@ -182,7 +203,7 @@ namespace TelegramBlock.Logic
                 totalRows += full.Count;
                 int award = ScoreMath.ScoreFor(full.Count, cascade);
                 gained += award;
-                foreach (var y in full) RegisterBurn(session, y, cascade, award / full.Count);
+                foreach (var y in full) burned.Add(RegisterBurn(session, y, cascade, award / full.Count));
 
                 foreach (var f in session.Figures)
                 {
@@ -195,7 +216,7 @@ namespace TelegramBlock.Logic
                 session.Figures = session.Figures.Where(f => f.BlockCoords.Length > 0).ToList();
                 _db.SaveChanges();
             }
-            return new ResolveResult(totalRows, cascade, gained);
+            return new ResolveResult(totalRows, cascade, gained, burned);
         }
     }
 
@@ -221,27 +242,37 @@ namespace TelegramBlock.Logic
             {
                 var spawn = _spawner.TrySpawnLayer(sessionId);
                 _logger.LogInformation("Spawn after no-burn: gameOver={GameOver} added={Added} (session {SessionId})", spawn.GameOver, spawn.AddedFigures?.Count, sessionId);
-                if (spawn.GameOver) return new(true, resolve.rowsBurned, resolve.cascades, resolve.scoreGained, session.Figures.Count);
+                if (spawn.GameOver) return EndGame(session, resolve);
                 spawned = true;
             }
             if (session.Figures.Count < policy.minFiguresThreshold)
             {
                 var spawn2 = _spawner.TrySpawnLayer(sessionId);
                 _logger.LogInformation("Spawn to satisfy min figures: gameOver={GameOver} total={Total} (session {SessionId})", spawn2.GameOver, session.Figures.Count, sessionId);
-                if (spawn2.GameOver) return new(true, resolve.rowsBurned, resolve.cascades, resolve.scoreGained, session.Figures.Count);
+                if (spawn2.GameOver) return EndGame(session, resolve);
                 spawned = true;
             }
             if (spawned)
             {
                 var settle = _resolver.ResolveAll(sessionId);
                 _logger.LogInformation("Post-spawn settle: rows={Rows} cascades={Cascades} gained={Gained} (session {SessionId})", settle.rowsBurned, settle.cascades, settle.scoreGained, sessionId);
-                resolve = new ResolveResult(resolve.rowsBurned + settle.rowsBurned, resolve.cascades + settle.cascades, resolve.scoreGained + settle.scoreGained);
+                resolve = new ResolveResult(resolve.rowsBurned + settle.rowsBurned, resolve.cascades + settle.cascades, resolve.scoreGained + settle.scoreGained, resolve.burned.Concat(settle.burned).ToList());
             }
 
             foreach (var f in session.Figures) f.IsFixed = GridPhysics.HasFullSupport(session.Figures, f);
             _db.SaveChanges();
             _logger.LogInformation("Turn end (session {SessionId}): figures={Figures}", sessionId, session.Figures.Count);
-            return new(false, resolve.rowsBurned, resolve.cascades, resolve.scoreGained, session.Figures.Count);
+            return new(false, resolve.rowsBurned, resolve.cascades, resolve.scoreGained, session.Figures.Count, resolve.burned);
+        }
+
+        // Стакан переполнен: фиксируем конец сессии, чтобы API и UI видели gameOver
+        private TurnResult EndGame(GameSession session, ResolveResult resolve)
+        {
+            session.EndedAt = DateTime.UtcNow;
+            session.IsWin = false;
+            _db.SaveChanges();
+            _logger.LogInformation("Game over (session {SessionId}): score={Score}", session.Id, session.Score);
+            return new(true, resolve.rowsBurned, resolve.cascades, resolve.scoreGained, session.Figures.Count, resolve.burned);
         }
     }
 
@@ -266,6 +297,21 @@ namespace TelegramBlock.Logic
             var occ = new HashSet<int>();
             foreach (var c in figs.SelectMany(f => f.BlockCoords)) { var p = From(c); if (p.y == y) occ.Add(p.x); }
             return occ.Count == 11;
+        }
+    }
+
+    public static class Headlines
+    {
+        private static readonly Dictionary<string, string[]> Reactions = new()
+        {
+            ["ru"] = new[] { "они там совсем поехали?", "срочно в номер!", "редакция в шоке", "источник пожелал остаться неизвестным", "эксперты разводят руками", "это не шутка" },
+            ["en"] = new[] { "have they lost it?", "stop the presses!", "the newsroom is stunned", "sources remain anonymous", "experts are baffled", "this is not a drill" },
+            ["es"] = new[] { "¿se han vuelto locos?", "¡última hora!", "la redacción en shock", "fuentes anónimas", "los expertos no lo explican", "no es broma" },
+        };
+        public static string PickReaction(string? locale)
+        {
+            var list = Reactions.TryGetValue(locale ?? "ru", out var r) ? r : Reactions["ru"];
+            return list[Random.Shared.Next(list.Length)];
         }
     }
 
