@@ -73,8 +73,10 @@ namespace TelegramBlock.Logic
 
     public static class LayerGenerator
     {
-        public const int MinFill = 7;  // минимум 7 из 11 клеток (не больше 4 дырок)
-        public const int MaxFill = 9;  // максимум 9 из 11 (минимум 2 дырки) — ряд не сгорает сам
+        // Новый слой разреженный: 4–7 из 11 клеток. Почти полный слой (7–9) сгорал «сам» и не давал игре смысла,
+        // а при подъёме слоя каждый ход ещё и слишком быстро заполнял стакан.
+        public const int MinFill = 4;
+        public const int MaxFill = 7;
 
         // pick(len) → слово нужной длины или null, если такой длины нет в словаре
         public static List<LayerSlot> Generate(Random rnd, Func<int, (string word, string? pos, int? lexemeId)?> pick)

@@ -61,7 +61,7 @@ public class EngineTests
     }
 
     [Fact]
-    public void LayerGenerator_leaves_two_to_four_gaps_without_overlap()
+    public void LayerGenerator_is_sparse_without_overlap()
     {
         for (int seed = 0; seed < 500; seed++)
         {
@@ -71,6 +71,7 @@ public class EngineTests
             Assert.Equal(cells.Count, cells.Distinct().Count());
             Assert.All(cells, x => Assert.InRange(x, 1, Board.Cols));
             Assert.InRange(cells.Count, LayerGenerator.MinFill - 2, LayerGenerator.MaxFill);
+            Assert.True(Board.Cols - cells.Count >= 4, "в новом слое минимум 4 пустые клетки");
         }
     }
 

@@ -14,7 +14,7 @@ a personal pet project combining fun gameplay, visual humour and clean architect
 
   > 🗞️ BREAKING: СПИРТ ГАЗ УХО — *они там совсем поехали?*
 
-- After every turn without a burn a **new layer rises** from the bottom (you can see it under the board).
+- After every turn without a burn a **new, sparse layer** (4–7 of 11 cells) rises from the bottom (you can see it under the board).
   Set `LAYER_EVERY_TURNS=2` in `.env` for a calmer pace (a layer every second turn without a burn).
 - If a layer has to rise while a word touches the top row, the game is over.
 - 3 **hints** per game show the best move.
