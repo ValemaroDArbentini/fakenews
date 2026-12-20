@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ---
 
 ## [Unreleased]
+### Fixed
+- Figures were added twice to the session's list on spawn, so layers lifted/fell twice and words overlapped on the board.
+- Game over is now recorded (`EndedAt`) and returned by `/move`; previously the game never ended.
+- A move that cannot shift the word (wall/neighbour) no longer costs a turn or raises a new layer.
+- UI: arrow buttons no longer fire a committed move every 90 ms while held (each one raised a layer).
+- UI: burn/landing animations referenced keyframes that did not exist; TypeScript error in `App.tsx`.
+
+### Added
+- Burned rows become headlines (`BroadcastedLine`) with a reaction; `/move` returns `burned` and total `score`.
+- Sessions start with 3 layers; `POST /game/session?locale=ru|en`.
+- Moves are serialised per session (`SessionLocks`).
+- UI: plan-then-commit controls (◀ ▶ + «Ход», drag with ghost preview, keyboard ← → Enter ↑/Tab Esc),
+  headline ticker, game-over and pause dialogs with rules, danger highlight near the top, onboarding hint,
+  resume of an unfinished game after reload, responsive cell size for phones, Vite dev proxy for `/api`.
+
 ### Planned
 - v0.2 Scoring & Content, v0.3 Persistence & Leaderboard, v0.4 AWS Demo (on request), v0.5 Telegram Mini App.
 

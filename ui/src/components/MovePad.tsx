@@ -1,39 +1,26 @@
-// 📄 Назначение: Нижняя панель действий с авто‑повтором; 📍 Путь: /ui/src/components/MovePad.tsx
+// 📄 Назначение: Нижняя панель: планируем сдвиг ◀ ▶ и подтверждаем ход; 📍 Путь: /ui/src/components/MovePad.tsx
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
-export function MovePad({ onLeft, onRight, onAuto }:{ onLeft:()=>void, onRight:()=>void, onAuto:()=>void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex gap-3 items-center justify-center p-3 border-t sticky bottom-0 bg-white/80 backdrop-blur">
-      <HoldButton onFire={onLeft} className="px-4 py-3 rounded-2xl border shadow tile" ariaLabel="Move left">⟵</HoldButton>
-      <HoldButton onFire={onRight} className="px-4 py-3 rounded-2xl border shadow tile" ariaLabel="Move right">⟶</HoldButton>
-      <button onClick={onAuto} className="px-4 py-3 rounded-2xl border shadow text-sm">{t('autopick')}</button>
-    </div>
-  )
+type Props = {
+  disabled: boolean, canLeft: boolean, canRight: boolean, offset: number, hasFigures: boolean,
+  onLeft: () => void, onRight: () => void, onCommit: () => void, onNext: () => void
 }
 
-// Локальная кнопка с авто‑повтором
-function HoldButton({ onFire, className, children, ariaLabel }:{ onFire:()=>void, className?:string, children:React.ReactNode, ariaLabel?:string }) {
-  const start = (el: HTMLButtonElement | null, delay = 110) => {
-    if (!el) return
-    ;(el as any)._t = setInterval(onFire, delay)
-    onFire() // первый «шаг» сразу
-  }
-  const stop = (el: HTMLButtonElement | null) => {
-    if (!el) return
-    const t = (el as any)._t
-    if (t) clearInterval(t)
-  }
+// Одна кнопка — один шаг планирования; ход совершается только кнопкой «Ход» (каждый ход поднимает новый слой)
+export function MovePad({ disabled, canLeft, canRight, offset, hasFigures, onLeft, onRight, onCommit, onNext }: Props) {
+  const { t } = useTranslation()
+  const btn = 'h-12 min-w-12 px-4 rounded-2xl border shadow bg-white text-lg disabled:opacity-40 disabled:shadow-none active:scale-95 transition'
   return (
-    <button
-      aria-label={ariaLabel}
-      className={className}
-      onMouseDown={e=>start(e.currentTarget, 90)}
-      onMouseUp={e=>stop(e.currentTarget)}
-      onMouseLeave={e=>stop(e.currentTarget)}
-      onTouchStart={e=>start(e.currentTarget)}
-      onTouchEnd={e=>stop(e.currentTarget)}
-    >{children}</button>
+    <div className="flex gap-2 items-center justify-center p-3 border-t sticky bottom-0 bg-white/80 backdrop-blur"
+         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+      <button className={btn} onClick={onNext} disabled={!hasFigures} aria-label={t('next_word')} title={t('next_word')}>⇅</button>
+      <button className={btn} onClick={onLeft} disabled={disabled || !canLeft} aria-label={t('move_left')}>◀</button>
+      <button className={`${btn} font-semibold text-base ${offset !== 0 ? 'bg-amber-400 border-amber-500' : ''}`}
+              onClick={onCommit} disabled={disabled || offset === 0}>
+        {t('commit')}{offset !== 0 ? ` ${offset > 0 ? '→' : '←'}${Math.abs(offset)}` : ''}
+      </button>
+      <button className={btn} onClick={onRight} disabled={disabled || !canRight} aria-label={t('move_right')}>▶</button>
+    </div>
   )
 }

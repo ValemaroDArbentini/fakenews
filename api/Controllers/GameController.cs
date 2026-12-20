@@ -17,27 +17,41 @@ namespace TelegramBlock.Controllers
         private readonly ILogger<GameController> _logger;
         private readonly IMoveService _moveService;
         private readonly ITurnOrchestrator _orchestrator;
+        private readonly ISpawnService _spawner;
+        private readonly IBurnAndDropService _resolver;
 
-        public GameController(GameDbContext db, ILogger<GameController> logger, IMoveService moveService, ITurnOrchestrator orchestrator)
+        private static readonly string[] SupportedLocales = { "ru", "en" };
+        private const int InitialLayers = 3;
+
+        public GameController(GameDbContext db, ILogger<GameController> logger, IMoveService moveService, ITurnOrchestrator orchestrator,
+            ISpawnService spawner, IBurnAndDropService resolver)
         {
-            _db = db; _logger = logger; _moveService = moveService; _orchestrator = orchestrator;
+            _db = db; _logger = logger; _moveService = moveService; _orchestrator = orchestrator; _spawner = spawner; _resolver = resolver;
         }
 
         // ------------------------------ SESSION ------------------------------
         [HttpPost("session")]
         [Produces("application/json")]
-        public IActionResult CreateSession()
+        public IActionResult CreateSession([FromQuery] string? locale = null)
         {
+            var loc = (locale ?? "ru").Trim().ToLowerInvariant();
+            if (!SupportedLocales.Contains(loc)) loc = "ru";
             var s = new GameSession
             {
                 Id = Guid.NewGuid(),
                 StartedAt = DateTime.UtcNow,
                 Score = 0,
                 IsWin = false,
-                Locale = "ru",
+                Locale = loc,
                 IsBusy = false
             };
             _db.GameSessions.Add(s);
+            _db.SaveChanges();
+
+            // Стартовое поле: несколько слоёв снизу, чтобы первый ход был осмысленным
+            for (int i = 0; i < InitialLayers; i++) _spawner.TrySpawnLayer(s.Id);
+            _resolver.ResolveAll(s.Id);
+            s.Score = 0; // очки за случайное сгорание при раскладке не начисляем
             _db.SaveChanges();
             return Ok(new { sessionId = s.Id, locale = s.Locale, startTime = s.StartedAt });
         }
@@ -63,6 +77,9 @@ namespace TelegramBlock.Controllers
                 s.IsBusy,
                 figures = s.Figures.Select(f => new { f.Id, f.Word, f.HeadCoord, f.BlockCoords, f.IsFixed, f.Locale, length = f.Word?.Length ?? 0 }),
                 broadcast = s.BroadcastedLines
+                    .OrderByDescending(b => b.SentAt)
+                    .Take(20)
+                    .Select(b => new { b.Phrase, b.Reaction, b.SourceRow, b.WasWinMoment, b.SentAt })
             });
         }
         // ------------------------------ MOVE -------------------------------
@@ -77,7 +94,7 @@ namespace TelegramBlock.Controllers
         [HttpPost("session/{id:guid}/move")]
         [Consumes("application/json")]
         [Produces("application/json")]
-        public IActionResult Move([FromRoute] Guid id, [FromBody] MoveDto dto)
+        public async Task<IActionResult> Move([FromRoute] Guid id, [FromBody] MoveDto dto)
         {
             if (!Request.HasJsonContentType())
                 return BadRequest(new { error = "Content-Type must be application/json" });
@@ -92,6 +109,8 @@ namespace TelegramBlock.Controllers
             if (session == null) return NotFound();
             if (session.EndedAt != null)
                 return Conflict(new { error = "Session ended" });
+            if (!_db.Figures.Any(f => f.GameSessionId == id && f.Id == dto.FigureId))
+                return NotFound(new { error = "figure_not_found" });
 
             if (dto.Preview)
             {
@@ -107,33 +126,36 @@ namespace TelegramBlock.Controllers
                 return Ok(new { allowedSteps = result.allowedSteps, path, wouldBlock = result.allowedSteps < dto.Steps });
             }
 
-            int performed = 0;
-            for (int i = 0; i < Math.Max(1, dto.Steps); i++)
+            using (await Grid.SessionLocks.Acquire(id))
             {
-                var res = _moveService.Move(id, dto.FigureId, dir);
-                if (!res.Success)
-                {
-                    if (string.Equals(res.Error, "Figure not found.", StringComparison.OrdinalIgnoreCase))
-                        return NotFound(new { error = "figure_not_found" });
-                    if (string.Equals(res.Error, "Out of bounds.", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(res.Error, "Target occupied.", StringComparison.OrdinalIgnoreCase))
-                        break; // прекращаем оставшиеся шаги
-                    return BadRequest(new { error = res.Error });
-                }
-                performed++;
-            }
+                // Ход, который не сдвигает фигуру (стена/соседняя фигура), не тратит ход и не поднимает новый слой
+                var (allowed, _) = _moveService.ComputeFreeSteps(id, dto.FigureId, dir, Math.Max(1, dto.Steps));
+                if (allowed == 0)
+                    return Ok(new { success = false, performedSteps = 0, reason = "blocked", gameOver = false });
 
-            var summary = _orchestrator.ApplyAfterPlayerAction(id, new OrchestratorPolicy(spawnIfNoBurn: true, minFiguresThreshold: 4));
-            return Ok(new
-            {
-                success = true,
-                performedSteps = performed,
-                summary.rowsBurned,
-                summary.cascades,
-                summary.scoreGained,
-                totalFigures = _db.Figures.Count(f => f.GameSessionId == id),
-                gameOver = _db.GameSessions.Where(s => s.Id == id).Select(s => s.EndedAt != null).FirstOrDefault()
-            });
+                int performed = 0;
+                for (int i = 0; i < allowed; i++)
+                {
+                    var res = _moveService.Move(id, dto.FigureId, dir);
+                    if (!res.Success) break;
+                    performed++;
+                }
+
+                var summary = _orchestrator.ApplyAfterPlayerAction(id, new OrchestratorPolicy(spawnIfNoBurn: true, minFiguresThreshold: 4));
+                var score = _db.GameSessions.Where(x => x.Id == id).Select(x => x.Score).FirstOrDefault();
+                return Ok(new
+                {
+                    success = true,
+                    performedSteps = performed,
+                    summary.rowsBurned,
+                    summary.cascades,
+                    summary.scoreGained,
+                    score,
+                    burned = summary.burned,
+                    totalFigures = summary.totalFigures,
+                    gameOver = summary.gameOver
+                });
+            }
         }
 
         // ------------------------------ END -------------------------------

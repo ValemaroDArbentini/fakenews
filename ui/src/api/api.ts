@@ -12,9 +12,13 @@ export type MoveDirection = 'left' | 'right';
 export type MoveDto = { figureId: string; direction: MoveDirection; steps: number; preview: boolean };
 
 export type MovePreviewResponse = { allowedSteps: number; path: string[]; wouldBlock: boolean };
+export type BurnedRow = { y: number; cascade: number; phrase: string; reaction: string };
 export type MoveCommitResponse = {
   success: boolean;
+  reason?: string;
   performedSteps: number;
+  score: number;
+  burned: BurnedRow[];
   rowsBurned: number;
   cascades: number;
   scoreGained: number;
@@ -55,8 +59,9 @@ const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Cont
 
 export const api = {
   // ранее называлось start()
-  async createSession(): Promise<{ sessionId: string; locale: string; startTime: string }> {
-    const r = await fetch(u(`/game/session`), { method: 'POST' }); await ensureOk(r); return r.json();
+  async createSession(locale?: string): Promise<{ sessionId: string; locale: string; startTime: string }> {
+    const q = locale ? `?locale=${encodeURIComponent(locale.slice(0, 2))}` : '';
+    const r = await fetch(u(`/game/session${q}`), { method: 'POST' }); await ensureOk(r); return r.json();
   },
 
   // ранее state()/session()
