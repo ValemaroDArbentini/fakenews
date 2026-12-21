@@ -13,10 +13,12 @@ namespace TelegramBlock.Logic
         private readonly GameDbContext _db;
         private readonly Random _rnd = new();
 
-        // Веса частей речи: чаще существительные и глаголы, чтобы заголовки читались как фразы
+        // Веса частей речи: чаще существительные, глаголы и местоимения («кто что сделал»),
+        // реже наречия/прилагательные, ещё реже междометия и служебные слова — чтобы заголовки читались как фразы
         private static readonly Dictionary<string, double> PosWeights = new()
         {
-            ["noun"] = 0.5, ["verb"] = 0.35, ["adj"] = 0.1, ["other"] = 0.05
+            ["noun"] = 0.3, ["verb"] = 0.3, ["pron"] = 0.12, ["adj"] = 0.1, ["adv"] = 0.1,
+            ["interj"] = 0.04, ["other"] = 0.04
         };
 
         public SpawnService(GameDbContext db) { _db = db; }

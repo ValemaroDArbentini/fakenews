@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ---
 
 ## [Unreleased]
+### Added
+- Richer dictionaries so headlines read like sentences: pronouns, verbs in past/present/future and infinitive,
+  adverbs, interjections, adjectives and function words (ru ~500, en ~380, es ~320 words; was ~100 each).
+  New parts of speech `pron`, `adv`, `interj`; layer word choice is weighted
+  noun 0.30 / verb 0.30 / pron 0.12 / adj 0.10 / adv 0.10 / interj 0.04 / other 0.04.
+- The seeder re-tags existing words stored as `other` (e.g. `Я`, `МЫ`, `OK`) with their new part of speech.
+
+### Changed
+- The "coherent" bonus counts a pronoun as the subject too (pronoun/noun + verb).
+
 ### Changed
 - A layer rises again after **every** turn without a burn (3 → 2 → 1 pacing left the glass almost empty).
   `LAYER_EVERY_TURNS=2` in `.env` gives a layer every second turn without a burn.

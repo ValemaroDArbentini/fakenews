@@ -95,6 +95,12 @@ public class EngineTests
         Assert.Contains("concise", rich.bonuses);
         Assert.Contains("long", rich.bonuses);
 
+        // местоимение тоже годится как подлежащее: «ОН УКРАЛ ЛУНУ»
+        var pron = Scoring.ForRow(new[] { ("ОН", "pron"), ("ВРАЛ", "verb"), ("ВЧЕРА", "adv") }, 1, 1, 1);
+        Assert.Contains("coherent", pron.bonuses);
+        var noSubject = Scoring.ForRow(new[] { ("УВЫ", "interj"), ("ВРАЛ", "verb"), ("ВЧЕРА", "adv") }, 1, 1, 1);
+        Assert.DoesNotContain("coherent", noSubject.bonuses);
+
         var streak = Scoring.ForRow(new[] { ("А", "other"), ("Я", "other"), ("О", "other"), ("И", "other") }, 1, 1, 3);
         Assert.Equal(200, streak.score);
         Assert.Contains("streak", streak.bonuses);
