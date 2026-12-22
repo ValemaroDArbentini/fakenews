@@ -143,8 +143,9 @@ namespace TelegramBlock.Logic
             double s = 100;
             if (rowsInBatch > 1) { s += 20; bonuses.Add("multi"); }
             if (cascade > 1) { s += 50 * (cascade - 1); bonuses.Add("cascade"); }
-            bool hasNoun = words.Any(w => w.pos == "noun"), hasVerb = words.Any(w => w.pos == "verb");
-            if (hasNoun && hasVerb) { s += 50; bonuses.Add("coherent"); }
+            // «Связная» новость: есть подлежащее (существительное или местоимение) и сказуемое (глагол)
+            bool hasSubject = words.Any(w => w.pos is "noun" or "pron"), hasVerb = words.Any(w => w.pos == "verb");
+            if (hasSubject && hasVerb) { s += 50; bonuses.Add("coherent"); }
             if (words.Count <= 3) { s += 30; bonuses.Add("concise"); }
             int longWords = words.Count(w => w.word.Length >= 5);
             if (longWords > 0) { s += 10 * longWords; bonuses.Add("long"); }
