@@ -11,7 +11,7 @@ namespace TelegramBlock.Entities
     {
         public int Id { get; set; }
         public string Word { get; set; } = null!; // само слово: "КОТ"
-        public string PartOfSpeech { get; set; } = null!; // "noun" или "verb"
+        public string PartOfSpeech { get; set; } = null!; // noun, verb, pron, adj, adv, interj или other (служебные)
         public string Locale { get; set; } = "ru"; // язык: "ru", "en", "ar" и т.п.
 
         public int Length => Word.Length; // вычисляемое поле
