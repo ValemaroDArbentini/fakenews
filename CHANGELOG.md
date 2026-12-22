@@ -7,7 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ---
 
 ## [Unreleased]
-### Added
+### Added (UI «Ночной эфир»)
+- New look: night TV studio (dark) / morning paper (light) themes, board as a glowing studio monitor, words as glossy
+  type blocks coloured by length, LIVE/BREAKING chyron with a scrolling ticker of past headlines.
+- Juice: a burned row flashes, its letters fly out as shards, a BREAKING chyron with the headline slides in, `+score`
+  pops up; big shouts (Breaking! / Double issue! / Exclusive ×n), screen shake by rows/cascades, count-up score,
+  landing squash for falling words, bouncy layer rise, red siren in the danger zone, newspaper confetti on milestones.
+- Synthesised WebAudio sounds (no files) with an on/off toggle in Pause.
+- Game over screen is a newspaper front page (circulation, stories, turns, best headlines, «One more issue!»).
+- Self-hosted fonts via `@fontsource` (Unbounded, PT Serif, Rubik Mono One), Cyrillic included.
+
+### Added (dictionary)
 - Richer dictionaries so headlines read like sentences: pronouns, verbs in past/present/future and infinitive,
   adverbs, interjections, adjectives and function words (ru ~500, en ~380, es ~320 words; was ~100 each).
   New parts of speech `pron`, `adv`, `interj`; layer word choice is weighted
@@ -16,8 +26,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 - The "coherent" bonus counts a pronoun as the subject too (pronoun/noun + verb).
-
-### Changed
 - A layer rises again after **every** turn without a burn (3 → 2 → 1 pacing left the glass almost empty).
   `LAYER_EVERY_TURNS=2` in `.env` gives a layer every second turn without a burn.
 - New layers are sparse: 4–7 of 11 cells filled (was 7–9, which nearly completed the row by itself).
